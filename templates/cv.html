@@ -1,0 +1,55 @@
+<!doctype html>
+<!-- Mẫu CV theo Resume Fixxing: 1 trang A4, tiếng Anh, Times New Roman, một cột, thân thiện ATS. /apply thay mọi {{...}}, lặp khối khi cần, xóa chú thích này.
+     Header: tên, 1 dòng "Working Student - <mảng của tin>", 1 dòng City | email | LinkedIn. Không SĐT, không dòng visa/giấy phép.
+     Mục: SUMMARY → EDUCATION / EXPERIENCE (mục nào khớp tin hơn lên trước) → <TÊN DỰ ÁN THEO TIN> PROJECTS → SKILLS → LANGUAGES.
+     Bullet "• Kết quả … by doing …" (XYZ), ≤2 dòng. Ngày dạng MM/YYYY - MM/YYYY.
+     Tràn sang trang 2: bớt bullet hoặc giảm font-size xuống 9.5pt. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="pdf-name" content="{{NAME_UNDERSCORE}}_CV_{{Company}}_{{Role_Short}}">
+<title>{{NAME}} - CV</title>
+<style>
+  @page { size: A4; margin: 10mm 13mm; }
+  body { font-family: "Times New Roman", "Liberation Serif", serif; font-size: 9.8pt; line-height: 1.18; color: #000; margin: 0; }
+  h1 { font-size: 18pt; text-align: center; margin: 0 0 2px; }
+  .headline { text-align: center; font-weight: bold; margin: 0 0 3px; }
+  .contact { text-align: center; margin: 0; }
+  h2 { font-size: 11pt; text-transform: uppercase; border-bottom: 1px solid #000; margin: 8px 0 3px; padding-bottom: 1px; }
+  .row { display: flex; justify-content: space-between; margin-top: 5px; }
+  .sub { font-style: italic; }
+  p { margin: 0; }
+  .item { padding-left: 13px; text-indent: -10px; margin: 1px 0; }
+</style>
+</head>
+<body>
+<h1>{{NAME}}</h1>
+<p class="headline">Working Student - {{Mảng của tin, vd. Finance / Investment Controlling}}</p>
+<p class="contact">{{CITY, COUNTRY}} | {{EMAIL}} | {{LINKEDIN}}</p>
+
+<h2>Summary</h2>
+<p>{{3–5 câu, không dùng "I": học vấn + kinh nghiệm khớp nhiệm vụ chính + công cụ/phương pháp khớp must-have + 1 điểm cộng của tin + cách làm việc}}</p>
+
+<h2>Education</h2>
+<div class="row"><span><b>{{UNIVERSITY}}</b>, {{CITY, COUNTRY}}</span><span>{{MM/YYYY - MM/YYYY (expected)}}</span></div>
+<p class="sub">{{DEGREE}}</p>
+<p class="item">• {{Điểm / môn / học bổng liên quan, nếu có}}</p>
+
+<h2>Experience</h2>
+<div class="row"><span><b>{{COMPANY}}</b>, {{CITY, COUNTRY}}</span><span>{{MM/YYYY - MM/YYYY}}</span></div>
+<p class="sub">{{ROLE}}</p>
+<p class="item">• {{Kết quả X (số Y) by doing Z}}</p>
+
+<h2>{{Tên theo tin, vd. AI &amp; Data Projects}}</h2>
+<div class="row"><span><b>{{PROJECT (công cụ chính)}}</b>, {{Trường / công ty / Personal Project}}</span><span>{{YYYY hoặc MM/YYYY}}</span></div>
+<p class="sub">{{Vai trò, nếu đáng nêu, vd. Team Lead, 5-person team}}</p>
+<p class="item">• {{Kết quả X (số Y) by doing Z}}</p>
+
+<h2>Skills</h2>
+<p><b>{{Nhóm theo tin}}:</b> {{công cụ, phương pháp}}</p>
+<p><b>Certifications:</b> {{CERTS}}</p>
+
+<h2>Languages</h2>
+<p>{{English (IELTS 7.0) | German (A2) | Vietnamese (native)}}</p>
+</body>
+</html>

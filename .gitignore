@@ -1,0 +1,8 @@
+profile/
+applications/
+jobs/
+inbox.md
+import/
+tracker.csv
+.env
+.claude/settings.local.json
