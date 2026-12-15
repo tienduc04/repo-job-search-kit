@@ -1,11 +1,9 @@
 {
-  "enabledPlugins": {
-    "ponytail@ponytail": false
-  },
   "permissions": {
     "deny": [
       "Read(./.env)",
       "Read(./.env.*)",
+      "Read(./tools/apify_mcp/.env)",
       "Read(~/.ssh/**)",
       "Read(~/.aws/**)",
       "Bash(curl *)",

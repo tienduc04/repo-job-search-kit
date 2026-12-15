@@ -1,0 +1,438 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job Tracker</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;700&display=swap">
+<style>
+/* Layout: one column. Pipeline strip (summary + filter) → toolbar → scrollable table. Harbour blue on cool neutrals. */
+:root {
+  --bg: #f3f5f7; --surface: #ffffff; --ink: #15202a; --muted: #5b6977; --line: #d8dfe6; --hover: #eef3f7;
+  --accent: #1d5c8c; --accent-ink: #ffffff; --accent-soft: #e2edf6;
+  --good: #2c7a4b; --good-soft: #e3f2e9; --warn: #a76300; --warn-soft: #fbefd9; --bad: #b0363d; --bad-soft: #f8e3e4;
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0e141a; --surface: #151e26; --ink: #e4ebf1; --muted: #93a2b0; --line: #26323d; --hover: #1b2731;
+  --accent: #6aa7d6; --accent-ink: #0e141a; --accent-soft: #1a3042;
+  --good: #63bd88; --good-soft: #17301f; --warn: #e2a443; --warn-soft: #33270f; --bad: #e57b80; --bad-soft: #361a1c; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0e141a; --surface: #151e26; --ink: #e4ebf1; --muted: #93a2b0; --line: #26323d; --hover: #1b2731;
+  --accent: #6aa7d6; --accent-ink: #0e141a; --accent-soft: #1a3042;
+  --good: #63bd88; --good-soft: #17301f; --warn: #e2a443; --warn-soft: #33270f; --bad: #e57b80; --bad-soft: #361a1c; color-scheme: dark }
+
+body { background: var(--bg); color: var(--ink); font: 14px/1.45 var(--font-body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 24px 40px; }
+.wrap { max-width: 1240px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.wrap > * { min-width: 0; } /* the wide table scrolls inside .tablebox instead of widening the page */
+header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; }
+h1 { font: 700 26px/1.1 var(--font-display); letter-spacing: -0.01em; margin: 0; text-wrap: balance; }
+.meta { color: var(--muted); font-size: 13px; }
+.meta b { color: var(--ink); font-weight: 600; }
+
+.pipeline { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 8px; }
+.stage { all: unset; box-sizing: border-box; cursor: pointer; background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+  padding: 10px 12px; display: grid; gap: 2px; min-width: 0; }
+.stage:hover { background: var(--hover); }
+.stage:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.stage[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.stage .n { font: 700 24px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.stage .l { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stage.dim .n { color: var(--muted); }
+
+.alerts { display: flex; flex-wrap: wrap; gap: 8px; }
+.alert { font-size: 13px; padding: 6px 10px; border-radius: 6px; background: var(--warn-soft); color: var(--warn); }
+.alert.go { background: var(--accent-soft); color: var(--accent); }
+
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; }
+.toolbar input[type="search"], .toolbar select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line);
+  border-radius: 6px; padding: 7px 10px; }
+.toolbar input[type="search"] { flex: 1 1 240px; min-width: 0; }
+.toolbar input:focus-visible, .toolbar select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.toolbar label { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; }
+
+.tablebox { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+table { width: 100%; border-collapse: collapse; min-width: 880px; }
+.live-on table { min-width: 1020px; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 600; background: var(--surface); white-space: nowrap; }
+tbody tr:hover { background: var(--hover); }
+tbody tr:last-child td { border-bottom: 0; }
+.num, .date, .id { font-family: var(--font-mono); font-variant-numeric: tabular-nums; font-size: 12.5px; white-space: nowrap; }
+.score { display: grid; gap: 4px; width: 46px; }
+.bar { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--accent); }
+.co { font-weight: 600; }
+.role { color: var(--ink); }
+.note { color: var(--muted); font-size: 12.5px; margin-top: 3px; max-width: 46ch; }
+.id { color: var(--muted); font-size: 11.5px; margin-top: 3px; }
+.pill { display: inline-block; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+.v-APPLY { background: var(--good-soft); color: var(--good); }
+.v-MAYBE { background: var(--warn-soft); color: var(--warn); }
+.v-SKIP, .v-x { background: var(--hover); color: var(--muted); }
+.s-new { background: var(--accent-soft); color: var(--accent); }
+.s-ready { background: var(--accent); color: var(--accent-ink); }
+.s-applied { background: var(--good-soft); color: var(--good); }
+.s-interview { background: var(--warn-soft); color: var(--warn); }
+.s-offer { background: var(--good); color: var(--surface); }
+.s-rejected { background: var(--bad-soft); color: var(--bad); }
+.s-skipped { background: var(--hover); color: var(--muted); }
+.due { color: var(--bad); font-weight: 600; }
+a.open { color: var(--accent); font-weight: 600; text-decoration: none; white-space: nowrap; }
+a.open:hover { text-decoration: underline; }
+a.open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 2px; }
+.empty { padding: 28px 12px; text-align: center; color: var(--muted); }
+/* Live mode: buttons call the local MCP server through the Claude app; hidden in read-only mode. */
+.actcol { display: none; }
+.live-on .actcol { display: table-cell; }
+.acts { display: flex; flex-wrap: wrap; gap: 6px; }
+.btn { font: 600 12px/1 var(--font-body); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 6px;
+  padding: 7px 10px; cursor: pointer; white-space: nowrap; }
+.btn:hover { background: var(--hover); }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.btn:disabled { opacity: 0.5; cursor: progress; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.live { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
+.live .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); flex: none; }
+.live.on .dot { background: var(--good); }
+.live.err { color: var(--bad); }
+.live.err .dot { background: var(--bad); }
+.toast { font-size: 13px; padding: 6px 10px; border-radius: 6px; background: var(--good-soft); color: var(--good); }
+.btn.confirm { background: var(--warn-soft); border-color: var(--warn); color: var(--warn); }
+/* Background /apply run: progress, its final message, and the answer box for its questions. */
+.run { background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 8px;
+  padding-block: 14px; padding-inline: 16px; display: grid; gap: 10px; }
+.run.err { border-left-color: var(--bad); }
+.run-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 12px; }
+.run h2 { font: 700 16px/1.25 var(--font-display); margin: 0; text-wrap: balance; }
+.run .state { font-size: 13px; color: var(--muted); }
+.run .warn { font-size: 13px; color: var(--warn); }
+.run pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.5 var(--font-body); background: var(--bg);
+  border-radius: 6px; padding: 10px 12px; max-height: 340px; overflow: auto; }
+.run textarea { font: 13px/1.45 var(--font-body); color: var(--ink); background: var(--surface); border: 1px solid var(--line);
+  border-radius: 6px; padding: 8px 10px; min-height: 84px; resize: vertical; width: 100%; box-sizing: border-box; }
+.run textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.run .hint { font-size: 12px; color: var(--muted); }
+.run-acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+footer { color: var(--muted); font-size: 12px; }
+footer code { font-family: var(--font-mono); }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Job Tracker</h1>
+    <div class="meta" id="meta"></div>
+  </header>
+  <div class="live" id="live" role="status" aria-live="polite"><span class="dot"></span><span id="liveText">Chỉ xem</span></div>
+  <nav class="pipeline" id="pipeline" aria-label="Lọc theo trạng thái"></nav>
+  <div class="alerts" id="alerts"></div>
+  <section class="run" id="run" hidden aria-live="polite"></section>
+  <div class="toolbar">
+    <input type="search" id="q" placeholder="Tìm công ty, vị trí, ghi chú…" aria-label="Tìm">
+    <label for="sort">Sắp xếp
+      <select id="sort">
+        <option value="score">Điểm cao trước</option>
+        <option value="added">Mới thêm trước</option>
+        <option value="follow">Follow-up gần nhất</option>
+      </select>
+    </label>
+    <label><input type="checkbox" id="hideSkip" checked> Ẩn tin bỏ qua</label>
+  </div>
+  <div class="tablebox">
+    <table>
+      <thead><tr><th>Điểm</th><th>Verdict</th><th>Trạng thái</th><th>Công ty · Vị trí</th><th>Địa điểm</th><th>Nguồn</th><th>Thêm</th><th>Follow-up</th><th>Tin gốc</th><th class="actcol">Thao tác</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <footer>Dữ liệu từ <code>tracker.csv</code>. Mở trong app Claude Desktop thì đọc trực tiếp từ máy và có nút đổi trạng thái; ở nơi khác là bản chụp lúc publish, đổi trạng thái bằng <code>/tracker &lt;id&gt; applied</code>.</footer>
+</div>
+
+<script>
+const DATA = /*__DATA__*/null;
+const STAGES = [
+  ["all", "Tất cả"], ["todo", "Cần làm"], ["new", "Mới"], ["ready", "Sẵn sàng nộp"], ["applied", "Đã nộp"],
+  ["interview", "Phỏng vấn"], ["offer", "Offer"], ["rejected", "Bị từ chối"], ["skipped", "Bỏ qua"],
+];
+const LABEL = Object.fromEntries(STAGES);
+const today = new Date().toISOString().slice(0, 10);
+let jobs = (DATA && DATA.rows) || [];
+let generated = (DATA && DATA.generated) || "?";
+const HOST = "host:linkedin-jobs"; // local MCP server (tools/apify_mcp/server.py), reachable only inside the Claude app
+let mcp = null, live = false;
+const busy = new Set();
+const isTodo = (j) => j.status === "ready" || j.status === "interview" ||
+  (j.status === "new" && (j.verdict === "APPLY" || j.verdict === "MAYBE")) ||
+  (j.status === "applied" && j.follow_up && j.follow_up <= today);
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+                set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+let stage = store.get("stage") || "todo";
+
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const fmt = (d) => d ? d.slice(8, 10) + "/" + d.slice(5, 7) : "–";
+
+function count(key) {
+  if (key === "all") return jobs.length;
+  if (key === "todo") return jobs.filter(isTodo).length;
+  return jobs.filter((j) => j.status === key).length;
+}
+
+function renderPipeline() {
+  const nav = document.getElementById("pipeline");
+  nav.replaceChildren(...STAGES.map(([key, label]) => {
+    const b = el("button", "stage" + (count(key) ? "" : " dim"));
+    b.type = "button"; b.setAttribute("aria-pressed", String(key === stage));
+    b.append(el("span", "n", count(key)), el("span", "l", label));
+    b.addEventListener("click", () => { stage = key; store.set("stage", key); renderPipeline(); renderRows(); });
+    return b;
+  }));
+}
+
+function renderAlerts() {
+  const due = jobs.filter((j) => j.status === "applied" && j.follow_up && j.follow_up <= today).length;
+  const ready = count("ready");
+  const box = document.getElementById("alerts");
+  box.replaceChildren();
+  if (due) box.append(el("span", "alert", `${due} đơn đến hạn follow-up`));
+  if (ready) box.append(el("span", "alert go", `${ready} hồ sơ đã sẵn sàng, chờ bạn nộp`));
+}
+
+function renderRows() {
+  const q = document.getElementById("q").value.trim().toLowerCase();
+  const hideSkip = document.getElementById("hideSkip").checked;
+  const sort = document.getElementById("sort").value;
+  let list = jobs.filter((j) => {
+    if (stage === "todo" && !isTodo(j)) return false;
+    if (!["all", "todo"].includes(stage) && j.status !== stage) return false;
+    if (hideSkip && stage !== "skipped" && j.status === "skipped") return false;
+    return !q || [j.company, j.role, j.location, j.notes, j.id].join(" ").toLowerCase().includes(q);
+  });
+  const score = (j) => parseFloat(j.score) || 0;
+  list.sort(sort === "added" ? (a, b) => (b.date_added || "").localeCompare(a.date_added || "")
+    : sort === "follow" ? (a, b) => (a.follow_up || "9999").localeCompare(b.follow_up || "9999")
+    : (a, b) => score(b) - score(a));
+
+  const body = document.getElementById("rows");
+  if (!list.length) {
+    const tr = el("tr"); const td = el("td", "empty", "Không có tin nào ở mục này."); td.colSpan = 10; tr.append(td);
+    body.replaceChildren(tr); return;
+  }
+  body.replaceChildren(...list.map((j) => {
+    const tr = el("tr");
+    const sc = el("td"); const s = el("div", "score");
+    s.append(el("span", "num", j.score && j.score !== "-" ? j.score : "–"));
+    const bar = el("div", "bar"); const fill = el("i"); fill.style.width = Math.min(100, score(j) / 5 * 100) + "%"; bar.append(fill); s.append(bar);
+    sc.append(s);
+    const v = el("td"); v.append(el("span", "pill v-" + (["APPLY", "MAYBE", "SKIP"].includes(j.verdict) ? j.verdict : "x"), j.verdict || "–"));
+    const st = el("td"); st.append(el("span", "pill s-" + j.status, LABEL[j.status] || j.status || "–"));
+    const who = el("td"); who.append(el("div", "co", j.company), el("div", "role", j.role));
+    if (j.notes) who.append(el("div", "note", j.notes));
+    who.append(el("div", "id", j.id));
+    const fu = el("td", "date" + (j.status === "applied" && j.follow_up && j.follow_up <= today ? " due" : ""), fmt(j.follow_up));
+    const link = el("td");
+    if (/^https?:\/\//i.test(j.url || "")) {
+      const a = el("a", "open", "Mở tin ↗"); a.href = j.url; a.target = "_blank"; a.rel = "noopener noreferrer"; link.append(a);
+    } else link.textContent = "–";
+    tr.append(sc, v, st, who, el("td", null, j.location || "–"), el("td", null, j.source || "–"), el("td", "date", fmt(j.date_added)), fu, link, actions(j));
+    return tr;
+  }));
+}
+
+// Buttons per row; the app may ask you to confirm each change (the tool writes tracker.csv).
+function actions(j) {
+  const td = el("td", "actcol"); const box = el("div", "acts");
+  // confirm: first click arms ("Chắc chắn?"), second click within 4 s changes the status
+  const add = (label, status, primary, confirm) => {
+    const b = el("button", "btn" + (primary ? " primary" : ""), label); b.type = "button";
+    b.disabled = busy.has(j.id);
+    let armed = null;
+    b.addEventListener("click", () => {
+      if (confirm && !armed) {
+        b.textContent = label + "?"; b.className = "btn confirm";
+        armed = setTimeout(() => { armed = null; b.textContent = label; b.className = "btn" + (primary ? " primary" : ""); }, 4000);
+        return;
+      }
+      clearTimeout(armed); setStatus(j, status);
+    });
+    box.append(b);
+  };
+  if (j.app) {
+    const b = el("button", "btn" + (j.status === "ready" ? " primary" : ""), "Mở hồ sơ"); b.type = "button";
+    b.addEventListener("click", () => openApp(j.id)); box.append(b);
+  } else if (j.status === "new" && (j.verdict === "APPLY" || j.verdict === "MAYBE")) {
+    // Costs money: first click arms, second click (within 5 s) starts.
+    const b = el("button", "btn primary", "Soạn hồ sơ"); b.type = "button";
+    b.disabled = !!(run && run.state === "running");
+    let armed = null;
+    b.addEventListener("click", () => {
+      if (!armed) {
+        b.textContent = "Xác nhận (~$0.35)"; b.className = "btn confirm";
+        armed = setTimeout(() => { armed = null; b.textContent = "Soạn hồ sơ"; b.className = "btn primary"; }, 5000);
+        return;
+      }
+      clearTimeout(armed); armed = null; startApply(j);
+    });
+    box.append(b);
+  }
+  if (j.status === "new" || j.status === "ready") { add("Đã nộp", "applied", false); add("Bỏ qua", "skipped"); }
+  else if (j.status === "applied") { add("Phỏng vấn", "interview", true); add("Bị từ chối", "rejected", false, true); }
+  else if (j.status === "interview") { add("Offer", "offer", true, true); add("Bị từ chối", "rejected", false, true); }
+  else if (j.status === "skipped") add("Khôi phục", "new");
+  td.append(box.childElementCount ? box : el("span", "date", "–"));
+  return td;
+}
+
+// ---- Background /apply run (start_apply / apply_status / answer_apply on the local server) ----
+let run = null, runHidden = false, pollTimer = null, runNote = "";
+const KIND = { apply: "Soạn hồ sơ", answer: "Sửa hồ sơ theo câu trả lời" };
+const jobName = (id) => { const j = jobs.find((x) => x.id === id); return j ? j.company + " – " + j.role : id; };
+
+function renderRun() {
+  const box = document.getElementById("run");
+  if (!live || !run || run.state === "none" || runHidden) { box.hidden = true; return; }
+  box.hidden = false;
+  box.className = "run" + (run.state === "error" ? " err" : "");
+  const head = el("div", "run-head");
+  head.append(el("h2", null, (KIND[run.kind] || run.kind) + ": " + jobName(run.id)));
+  const mins = Math.floor((run.elapsed_s || 0) / 60);
+  head.append(el("span", "state",
+    run.state === "running" ? `Đang chạy từ ${run.started} (${mins} phút; thường 3–5 phút). Bảng tự kiểm tra lại mỗi 15 giây.`
+    : run.state === "done" ? `Xong · bắt đầu ${run.started}` + (run.cost != null ? ` · $${run.cost}` : "")
+    : `Lỗi · bắt đầu ${run.started}`));
+  const parts = [head];
+  if (run.result) parts.push(el("pre", null, run.result));
+  if (run.denied && run.denied.length) parts.push(el("div", "warn", "Claude đã thử lệnh ngoài quyền cho phép (" + run.denied.join(", ") + ") và bị chặn. Thường nó tự làm lại bằng cách khác: đọc báo cáo ở trên; báo cáo nói chưa xong thì chạy /apply trong Claude Code."));
+  if (runNote) parts.push(el("div", "warn", runNote));
+  const acts = el("div", "run-acts");
+  if (run.state !== "running") {
+    if (run.app) { const b = el("button", "btn primary", "Mở hồ sơ"); b.type = "button"; b.addEventListener("click", () => openApp(run.id)); acts.append(b); }
+    const hide = el("button", "btn", "Ẩn"); hide.type = "button"; hide.addEventListener("click", () => { runHidden = true; renderRun(); }); acts.append(hide);
+  }
+  if (run.state === "done") {
+    const ta = el("textarea"); ta.id = "answer"; ta.maxLength = 2000;
+    ta.placeholder = "Trả lời câu hỏi ở trên (số liệu, phần bạn làm…). Để trống nếu không cần sửa.";
+    ta.setAttribute("aria-label", "Câu trả lời cho /apply");
+    const send = el("button", "btn primary", "Gửi trả lời"); send.type = "button";
+    send.addEventListener("click", () => sendAnswer(ta.value, send));
+    parts.push(ta, el("div", "hint", "Gửi thì Claude ghi số liệu mới vào cv_master, sửa CV và thư, rồi in lại PDF (vài phút, ~$0.10–0.30)."));
+    acts.prepend(send);
+  }
+  parts.push(acts);
+  box.replaceChildren(...parts);
+}
+
+async function pollRun() {
+  clearTimeout(pollTimer);
+  const prev = run && run.state;
+  try {
+    run = (await mcp.callTool(HOST, "apply_status", {}, { cache: false })).payload; runNote = "";
+  } catch (e) { runNote = explain(e, "đọc tiến độ"); }
+  if (run && run.state === "running") pollTimer = setTimeout(pollRun, 15000);
+  if (prev === "running" && run && run.state !== "running") return refresh(); // /apply set the row to ready
+  renderRun(); renderRows();
+}
+
+async function startApply(j) {
+  try {
+    run = (await mcp.callTool(HOST, "start_apply", { job_id: j.id })).payload;
+    runHidden = false; runNote = "";
+    pollTimer = setTimeout(pollRun, 15000);
+  } catch (e) { setLive("err", explain(e, "bắt đầu soạn hồ sơ"), ["Tải lại", refresh]); }
+  renderRun(); renderRows();
+}
+
+async function sendAnswer(text, btn) {
+  if (!text.trim()) { runNote = "Chưa có câu trả lời."; return renderRun(); }
+  btn.disabled = true;
+  try {
+    run = (await mcp.callTool(HOST, "answer_apply", { job_id: run.id, answer: text.trim() })).payload; runNote = "";
+    pollTimer = setTimeout(pollRun, 15000);
+  } catch (e) { runNote = explain(e, "gửi trả lời"); }
+  renderRun(); renderRows();
+}
+
+async function openApp(id) {
+  try { await mcp.callTool(HOST, "open_application", { job_id: id }, { cache: false }); toast("Đã mở thư mục hồ sơ trong Explorer"); }
+  catch (e) { setLive("err", explain(e, "mở hồ sơ"), ["Tải lại", refresh]); }
+}
+
+function renderMeta() {
+  document.getElementById("meta").replaceChildren(
+    Object.assign(el("b"), { textContent: jobs.length + " tin" }),
+    document.createTextNode(" · " + (live ? "trực tiếp từ máy, " : "bản chụp ") + generated));
+}
+
+function renderAll() { renderMeta(); renderPipeline(); renderAlerts(); renderRun(); renderRows(); }
+
+function setLive(kind, text, button) {
+  const box = document.getElementById("live");
+  box.className = "live " + kind;
+  document.getElementById("liveText").textContent = text;
+  box.querySelectorAll("button, .toast").forEach((n) => n.remove());
+  if (button) { const b = el("button", "btn", button[0]); b.type = "button"; b.addEventListener("click", button[1]); box.append(b); }
+  document.body.classList.toggle("live-on", live);
+}
+
+function toast(text) {
+  const t = el("span", "toast", text); document.getElementById("live").append(t);
+  setTimeout(() => t.remove(), 4000);
+}
+
+// One message per error code: each has a different fix.
+function explain(e, what) {
+  const code = e && e.code;
+  if (code === "server_not_connected") return "App chưa thấy server linkedin-jobs: kiểm tra nó có trong claude_desktop_config.json (Settings → Developer), rồi thoát hẳn và mở lại app Claude Desktop.";
+  if (code === "not_in_manifest" || code === "approval_required") return "Trang chưa được phép dùng server trên máy. Bấm Thử lại rồi chọn Allow.";
+  if (code === "cancelled") return "Đã hủy, chưa đổi gì.";
+  if (code === "tool_error") return "Lỗi khi " + what + ": " + (e.message || "").replace(/^Error executing tool \w+: /, "");
+  if (code === "server_unavailable" || code === "upstream_error") return "Máy không trả lời kịp khi " + what + ".";
+  if (code === "not_granted" || code === "capability_disabled" || code === "capability_removed") return "Chế độ này không dùng được nút; chỉ xem.";
+  return "Lỗi khi " + what + " (" + (code || "không rõ") + ").";
+}
+
+async function refresh() {
+  setLive("", "Đang đọc tracker.csv trên máy…");
+  try {
+    const r = await mcp.callTool(HOST, "get_tracker", {}, { cache: false });
+    jobs = r.payload.rows; generated = r.payload.generated; live = true;
+    setLive("on", "Đã kết nối máy tính", ["Tải lại", refresh]);
+    renderAll();
+    if (!run || run.state !== "running") pollRun(); // show the last /apply run (or resume watching one)
+  } catch (e) {
+    live = false;
+    setLive("err", explain(e, "đọc tracker"), e.code === "cancelled" || e.code === "not_granted" ? null : ["Thử lại", refresh]);
+    renderAll();
+  }
+}
+
+async function setStatus(j, status) {
+  busy.add(j.id); renderRows();
+  try {
+    const r = await mcp.callTool(HOST, "set_tracker_status", { job_id: j.id, status });
+    Object.assign(j, r.payload.row);
+    toast(j.company + ": " + (LABEL[status] || status));
+  } catch (e) {
+    setLive("err", explain(e, "đổi trạng thái"), ["Tải lại", refresh]);
+    // A timeout is not proof the write failed: re-read instead of guessing.
+    if (e.code === "server_unavailable" || e.code === "upstream_error") { busy.delete(j.id); return refresh(); }
+  } finally { busy.delete(j.id); renderAll(); }
+}
+
+async function initLive() {
+  if (!window.claude || !window.claude.use) return setLive("", "Chỉ xem (bản chụp)");
+  mcp = await window.claude.use("mcp").catch(() => null);
+  if (!mcp) return setLive("", "Chỉ xem: mở trang trong app Claude Desktop để dùng nút");
+  let listed = false;
+  try { listed = (await mcp.listTools(HOST)).servers.some((s) => s.server === HOST); } catch {}
+  if (!listed) return setLive("", "Chỉ xem: mở trang trong app Claude Desktop để dùng nút");
+  refresh();
+}
+
+for (const id of ["q", "sort", "hideSkip"]) document.getElementById(id).addEventListener("input", renderRows);
+if (stage === "todo" && !count("todo")) stage = "all"; // "Cần làm" trống thì mở "Tất cả" thay vì bảng rỗng
+renderAll();
+initLive();
+</script>

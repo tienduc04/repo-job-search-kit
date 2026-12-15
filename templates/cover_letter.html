@@ -1,32 +1,35 @@
 <!doctype html>
-<!-- Mẫu thư theo Resume Fixxing: 1 trang A4, tiếng Anh, ~330–400 từ, cùng font và header với CV. /apply thay mọi {{...}}, xóa chú thích này.
-     Đoạn 1: câu mở về chính công việc của tin → vì sao vị trí/công ty này → học vấn → ngày bắt đầu, giờ/tuần, thời gian còn học.
-     Đoạn 2–4: mỗi đoạn mở bằng cụm in đậm (vd. <b>Finance work experience and data quality.</b>), 2–4 câu bằng chứng có số từ cv_master, câu cuối nối với nhiệm vụ của tin.
-     Đoạn 5 (nếu cần): công cụ must-have chưa dùng → "I have not worked with X yet and am keen to learn it"; tiếng Anh IELTS 7.0, tiếng Đức A2.
-     Đoạn cuối: mong được trao đổi về <nhiệm vụ cụ thể> + cảm ơn. Không SĐT, không dòng visa. -->
+<!-- Mẫu thư: 1 trang A4, ~330–400 từ, cùng font, header và ảnh với CV. /apply thay mọi {{...}}, xóa chú thích này.
+     Đoạn 1: câu mở về chính công việc của tin (không mở bằng "I am writing to apply") → học vấn → ngày bắt đầu, giờ/tuần, thời gian còn học.
+     Đoạn 2–4: mỗi đoạn mở bằng cụm in đậm gắn với một nhóm nhiệm vụ của tin (vd. <b>Customer service: calm under pressure.</b>), 2–4 câu bằng chứng có số giống hệt CV, câu cuối nối với nhiệm vụ của tin.
+     Đoạn 5: công cụ must-have chưa dùng → "I have not worked with X yet and am keen to learn it"; mức ngôn ngữ đúng như cv_master.
+     Đoạn cuối: mong được trao đổi về <nhiệm vụ cụ thể>. Ngày trong thư dạng MM/YYYY – MM/YYYY như CV. SĐT và giấy phép lao động: như CV. Không có profile/photo.jpg thì xóa thẻ img. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="pdf-name" content="{{NAME_UNDERSCORE}}_Cover_Letter_{{Company}}_{{Role_Short}}">
+<meta name="pdf-name" content="{{FILE_PREFIX}}_Cover_Letter_{{Company}}_{{Role_Short}}">
 <title>{{NAME}} - Cover Letter</title>
 <style>
-  @page { size: A4; margin: 20mm 22mm; }
-  body { font-family: "Times New Roman", "Liberation Serif", serif; font-size: 11pt; line-height: 1.32; color: #000; margin: 0; }
-  h1 { font-size: 18pt; text-align: center; margin: 0 0 2px; }
-  .contact { text-align: center; margin: 0; padding-bottom: 6px; border-bottom: 1px solid #000; }
+  @page { size: A4; margin: 18mm 22mm; }
+  body { font-family: "Times New Roman", "Liberation Serif", serif; font-size: 11pt; line-height: 1.32; color: #000; margin: 0; position: relative; }
+  header { min-height: 30mm; padding: 0 24mm; border-bottom: 1.2px solid #000; margin-bottom: 4mm; }
+  h1 { font-size: 18pt; text-align: center; margin: 8mm 0 2px; }
+  .contact { text-align: center; margin: 0; font-size: 10pt; }
+  .photo { position: absolute; top: 0; right: 0; width: 22mm; height: 29mm; object-fit: cover; }
   p { margin: 0 0 8px; }
   .body p { text-align: justify; }
-  .address { margin-top: 14px; }
   .subject { font-weight: bold; margin: 12px 0 10px; }
 </style>
 </head>
 <body>
+<header>
 <h1>{{NAME}}</h1>
-<p class="contact">{{CITY, COUNTRY}} | {{EMAIL}} | {{LINKEDIN}}</p>
+<p class="contact">{{CITY}}, Germany | {{EMAIL}} | {{LINKEDIN}}</p>
+</header>
 
-<p class="address">{{COMPANY}}<br>{{Phòng ban / team, nếu tin có}}<br>{{CITY, COUNTRY}}</p>
+<p>{{COMPANY}}<br>{{Phòng ban / team, nếu tin có}}<br>{{CITY, COUNTRY}}</p>
 <p>{{CITY}}, {{D Month YYYY}}</p>
-<p class="subject">Application for the Working Student position in {{ROLE}}</p>
+<p class="subject">Application for the position {{ROLE}}</p>
 <p>Dear {{Hiring Team / Ms./Mr. Tên nếu tin có}},</p>
 
 <div class="body">
@@ -40,5 +43,7 @@
 
 <p>Kind regards,</p>
 <p>{{NAME}}</p>
+
+<img class="photo" src="../../profile/photo.jpg" alt="Photo of {{NAME}}">
 </body>
 </html>

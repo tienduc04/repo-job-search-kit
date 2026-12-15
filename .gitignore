@@ -1,8 +1,14 @@
-profile/
-applications/
-jobs/
-inbox.md
-import/
-tracker.csv
+# Dữ liệu cá nhân: không bao giờ đưa lên Git
+/profile/
+/applications/
+/jobs/
+/inbox.md
+/import/
+/tracker.csv
+/tracker.html
+/.mcp.json
 .env
 .claude/settings.local.json
+.venv/
+__pycache__/
+.runs/

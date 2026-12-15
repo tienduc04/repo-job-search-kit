@@ -22,7 +22,7 @@ Tin cần chấm: $ARGUMENTS
 7. Trả lời ≤250 từ, tiếng Việt:
    ```
    **<Công ty> – <Vị trí>** (<địa điểm>, <nguồn>) · id `<id>`
-   Gates: Loại ✓ · Ngôn ngữ ✓ · Giờ ? · Địa điểm ✓ · BI/Data ✓
+   Gates: Loại ✓ · Ngôn ngữ ✓ · Giờ ? · Địa điểm ✓ · Ngành ✓
    Điểm: Kỹ năng 4 · Ngôn ngữ 5 · Công việc 4 · Công ty 3 · Phỏng vấn 4 → **4.0 APPLY**
    Lý do: 2–3 gạch đầu dòng
    Thiếu/rủi ro: 1–3 gạch đầu dòng

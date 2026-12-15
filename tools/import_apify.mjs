@@ -4,16 +4,13 @@
 // Field mapping and URL keys follow the n8n "Map New Jobs" node; Glassdoor actors differ, hence the long fallback lists.
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { ROOT, loadConfig, makeFilter } from './config.mjs';
 
-// ---- Settings: keep in line with profile/profile.md ----------------------
+// ---- Settings: job type, field, city and preferred companies come from profile/config.json ----
 const MAX_NEW = 15;    // postings added per run; run again after /inbox for the next batch
 const MAX_DESC = 6000; // characters of description kept per posting
-const INCLUDE_TITLE = /werkstud|werktsud|werkstund|working student|student/i;
-const EXCLUDE_TITLE = /\bsenior\b|\bsr\.\s|\blead\b|\bhead of\b|\bprincipal\b|\bdirector\b|vollzeit|full[- ]?time|ausbildung|duales/i;
-const FIELD_TITLE = /data|daten|analy|\bbi\b|business intelligence|power ?bi|sql|report|controlling|financ|finanz|insight|strateg|steering|risk|risiko|kpi|pricing|category management|business (analyst|management|operations)/i;
-const PREFERRED_COMPANY = /hapag-lloyd|lufthansa|airbus|beiersdorf|k(ö|oe)rber/i; // these skip FIELD_TITLE
-const LOCATION_OK = /hamburg|norderstedt|remote|hybrid|^(germany|deutschland)$/i; // empty location passes
+const CONFIG = loadConfig();
+const FILTER = makeFilter(CONFIG);
 
 const FIELDS = {
   url: ['url', 'jobUrl', 'link', 'job_url', 'jobLink', 'job_link', 'jobViewUrl', 'seoJobLink', 'listingUrl', 'listing_url'],
@@ -30,7 +27,6 @@ const FIELDS = {
 };
 const TRACKING_PARAM = /^(utm_|trk|refid|trackingid|lipi|ebp|gclid|fbclid|mc_|ref$|src$|source$|origin$|position$|pagenum$)/i;
 
-const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const INBOX = path.join(ROOT, 'inbox.md');
 const TRACKER = path.join(ROOT, 'tracker.csv');
 
@@ -66,11 +62,35 @@ function jobKey(raw) {
   return u.toString();
 }
 
-const norm = (s) => s.toLowerCase()
-  .replace(/\([^)]*\)/g, ' ')
-  .replace(/\b(gmbh|ag|se|kg|kgaa|mbh|co)\b/g, ' ')
-  .replace(/[^a-z0-9äöüß]+/g, ' ').trim();
-const ctKey = (company, title) => `${norm(company)}|${norm(title)}`;
+// Trùng công ty + vị trí giữa các trang: tiêu đề so theo tập từ (bỏ Werkstudent/Working Student, giới tính,
+// thứ tự từ), công ty khớp khi có chung một từ đặc trưng ("Muster Operations GmbH" ~ "Beispiel (Muster)").
+const ascii = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+const ROLE_STOP = new Set(['werkstudent', 'werkstudentin', 'working', 'student', 'praktikant', 'praktikantin', 'in', 'im', 'i',
+  'all', 'genders', 'gender', 'm', 'w', 'd', 'f', 'x', 'und', 'and', 'for', 'within', 'the', 'of', 'bereich', 'der', 'die', 'den']);
+const COMPANY_STOP = new Set(['gmbh', 'ag', 'se', 'kg', 'kgaa', 'mbh', 'co', 'ohg', 'holding', 'group', 'gruppe', 'germany',
+  'deutschland', 'operations', 'werk', 'international', 'europe', 'corporation', 'the',
+  ...[...CONFIG.cities, ...CONFIG.city_aliases].flatMap((c) => ascii(c).split(/[^a-z0-9]+/))]);
+const roleKey = (t) => [...new Set(ascii(t).replace(/\([^)]*\)/g, ' ').split(/[^a-z0-9]+/).filter((w) => w && !ROLE_STOP.has(w)))].sort().join(' ');
+const companyWords = (c) => ascii(c).split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !COMPANY_STOP.has(w));
+const seenRoles = []; // { k: roleKey, cw: company words }
+// Bỏ từ thuộc tên công ty khỏi tiêu đề ("Data Science - Tegtmeier Internet Solutions" ~ "Data Science").
+const without = (k, cw) => k.split(' ').filter((w) => !cw.includes(w)).join(' ');
+function rememberRole(company, title) {
+  const k = roleKey(title);
+  if (k) seenRoles.push({ k, cw: companyWords(company) });
+}
+function knownRole(company, title) {
+  const ws = companyWords(company), k = roleKey(title);
+  return seenRoles.some((e) => e.cw.some((w) => ws.includes(w))
+    && (e.k === k || without(e.k, ws) === without(k, e.cw)));
+}
+// self-check: các kiểu tiêu đề trùng hay gặp giữa các trang
+console.assert(roleKey('Working Student (d/f/m) – Data Analytics in Governance') === roleKey('Working Student - Data Analytics in Governance (d/f/m)'));
+console.assert(companyWords('Muster Operations GmbH').some((w) => companyWords('Beispiel (Muster)').includes(w)));
+rememberRole('Nordlicht (Muster Solutions)', 'Werkstudent:in Marketing (m/w/d)');
+console.assert(knownRole('Nordlicht', 'Werkstudent:in Marketing (m/w/d) - Muster Solutions'));
+console.assert(!knownRole('Nordlicht', 'Werkstudent:in Einkauf (m/w/d)'));
+seenRoles.length = 0;
 
 const htmlToText = (s) => s
   .replace(/<li\b[^>]*>/gi, '\n• ')
@@ -115,20 +135,24 @@ for (const m of inbox.matchAll(/^URL:\s*(\S+)/gmi)) {
   const k = jobKey(m[1]);
   if (k) seen.add(k);
 }
+for (const m of inbox.matchAll(/^URL:.*\r?\n(.+)$/gmi)) { // dòng "tiêu đề – công ty – địa điểm"
+  const parts = m[1].split(' – ');
+  if (parts.length >= 3) rememberRole(parts[parts.length - 2], parts.slice(0, -2).join(' – '));
+}
 if (fs.existsSync(TRACKER)) {
   for (const line of fs.readFileSync(TRACKER, 'utf8').split(/\r?\n/).slice(1)) {
     const c = line.split(','); // tracker cells never contain commas (CLAUDE.md rule)
     if (c.length < 7) continue;
     const k = jobKey(c[6]);
     if (k) seen.add(k);
-    if (c[2] && c[3]) seen.add(ctKey(c[2], c[3]));
+    if (c[2] && c[3]) rememberRole(c[2], c[3]);
   }
 }
 
 // ---- Filter the export ----------------------------------------------------
 const file = process.argv[2]?.trim() ? path.resolve(process.argv[2].trim()) : newestJson(path.join(ROOT, 'import'));
 const items = loadItems(file);
-const stats = { total: items.length, noUrl: 0, notWerkstudent: 0, location: 0, field: 0, duplicate: 0, added: 0, later: 0 };
+const stats = { total: items.length, noUrl: 0, type: 0, location: 0, field: 0, duplicate: 0, added: 0, later: 0 };
 const blocks = [];
 const added = [];
 
@@ -139,14 +163,13 @@ for (const job of items) {
   const company = pick(job, FIELDS.company);
   const location = pick(job, FIELDS.location);
 
-  if (!INCLUDE_TITLE.test(title) || EXCLUDE_TITLE.test(title)) { stats.notWerkstudent++; continue; }
-  if (location && !LOCATION_OK.test(location)) { stats.location++; continue; }
-  if (!FIELD_TITLE.test(title) && !PREFERRED_COMPANY.test(company)) { stats.field++; continue; }
+  if (!FILTER.typeOk(title)) { stats.type++; continue; }
+  if (!FILTER.locationOk(location)) { stats.location++; continue; }
+  if (!FILTER.fieldOk(title, company)) { stats.field++; continue; }
 
-  const ct = ctKey(company, title);
-  if (seen.has(url) || (company && title && seen.has(ct))) { stats.duplicate++; continue; }
+  if (seen.has(url) || (company && title && knownRole(company, title))) { stats.duplicate++; continue; }
   seen.add(url);
-  if (company && title) seen.add(ct);
+  if (company && title) rememberRole(company, title);
   if (blocks.length >= MAX_NEW) { stats.later++; continue; }
 
   const posted = pick(job, FIELDS.posted);
@@ -161,12 +184,12 @@ for (const job of items) {
     rating && `Glassdoor ★ ${rating}`,
   ].filter(Boolean).join(' · ');
   const host = new URL(url).hostname;
-  const source = host.includes('linkedin.') ? 'LinkedIn' : host.includes('glassdoor.') ? 'Glassdoor' : host.replace(/^www\./, '');
+  const source = job.source ? `${job.source} (bộ đọc miễn phí)` : `${host.includes('linkedin.') ? 'LinkedIn' : host.includes('glassdoor.') ? 'Glassdoor' : host.replace(/^www\./, '')} (Apify)`;
   const desc = htmlToText(pick(job, FIELDS.description))
     .replace(/^-{3,}\s*$/gm, '—') // a "---" line inside a description would split the posting in /inbox
     .slice(0, MAX_DESC);
   blocks.push([
-    `Nguồn: ${source} (Apify)`,
+    `Nguồn: ${source}`,
     `URL: ${url}`,
     `${title} – ${company} – ${location}`,
     meta,
@@ -185,11 +208,12 @@ if (blocks.length) {
 }
 
 console.log(`File: ${file}`);
-console.log(`Đọc ${stats.total} tin. Bỏ: ${stats.notWerkstudent} không phải Werkstudent · ${stats.location} sai địa điểm · `
-  + `${stats.field} ngoài mảng data/finance · ${stats.noUrl} thiếu URL · ${stats.duplicate} đã có (tracker/inbox/lặp).`);
+console.log(`Đọc ${stats.total} tin. Bỏ: ${stats.type} sai loại việc/cấp bậc · ${stats.location} sai địa điểm · `
+  + `${stats.field} ngoài ngành · ${stats.noUrl} thiếu URL · ${stats.duplicate} đã có (tracker/inbox/lặp).`);
 console.log(`Đã thêm ${stats.added} tin vào inbox.md.${stats.later ? ` Còn ${stats.later} tin đạt lọc cho lần sau (tối đa ${MAX_NEW}/lần): chạy /inbox rồi chạy lại lệnh này.` : ''}`);
 for (const a of added) console.log(`- ${a}`);
 // An unknown actor's field names show up as mostly missing URLs or titles: print its keys so FIELDS can be extended.
-if (items.length && (stats.noUrl + stats.notWerkstudent) / items.length > 0.8 && items[0] && typeof items[0] === 'object') {
+// (englishjobs.de trả nhiều tin sai loại việc, nên chỉ cảnh báo khi tin đầu thật sự thiếu trường)
+if (items[0] && typeof items[0] === 'object' && (!pick(items[0], FIELDS.url) || !pick(items[0], FIELDS.title))) {
   console.log(`Cảnh báo: hầu hết tin thiếu URL hoặc tiêu đề, có thể actor dùng tên trường khác. Trường của tin đầu: ${Object.keys(items[0]).join(', ')}`);
 }

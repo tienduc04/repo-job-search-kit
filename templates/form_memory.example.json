@@ -1,0 +1,46 @@
+{
+  "documents": {},
+  "personal": {},
+  "fields": [
+    { "match": "Given Name", "mode": "ask" },
+    { "match": "Family Name", "mode": "ask" },
+    { "match": "Street and House Number", "mode": "ask" },
+    { "match": "Postal Code", "mode": "ask" },
+    { "match": "City", "mode": "ask" },
+    { "match": "Phone Number", "mode": "ask" },
+    { "match": "Have you already worked for <company>", "mode": "ask" },
+    { "match": "salary expectation", "mode": "ask" },
+    { "match": "work permit / right to work", "mode": "ask" },
+    { "match": "Nationality", "mode": "ask" },
+    { "match": "Gender", "mode": "ask" },
+    { "match": "Date of birth", "mode": "ask" },
+    { "match": "Disability / §152 SGB IX", "mode": "ask" },
+    { "match": "Availability / notice period / start date", "mode": "ask" },
+    { "match": "How did you hear about this opportunity", "mode": "ask" },
+    { "match": "Skills", "mode": "ask" },
+    { "match": "Languages", "mode": "ask" },
+    { "match": "Privacy notice / terms", "mode": "ask" },
+    { "match": "Profile visible to all positions globally", "mode": "ask" },
+    { "match": "Motivation / additional information", "mode": "ask" },
+    { "match": "Feedback on recruiting process", "mode": "never" }
+  ],
+  "ats_notes": {
+    "workday": [
+      "Ô ngày MM/YYYY: gõ tháng rồi gõ năm vào ô năm riêng (gõ 'MM/YYYY' liền sẽ ra 1900)",
+      "Dropdown tìm kiếm: gõ tên, nhấn Enter, rồi chọn kết quả",
+      "Ô tải file cần Claude in Chrome (file_upload); trình duyệt tích hợp không chọn được file",
+      "Dropdown Select One: click mở, rồi dùng phím Down + Enter; click thẳng vào option hay chọn nhầm",
+      "Câu tự nguyện về khuyết tật có thể vẫn bắt buộc chọn một giá trị; để trống thì Submit báo lỗi mà không chỉ rõ ô",
+      "'Use My Last Application' có thể chỉ điền sẵn My Information; kiểm tra lại Education, file và câu hỏi"
+    ],
+    "successfactors": [
+      "Ô tải file: bấm nút (+) → menu 'Upload from Device' hiện file-input ẩn → dùng file_upload vào file-input đó",
+      "Dropdown dạng combobox: click mở rồi click option theo ảnh chụp mới (danh sách hay dịch chỗ); gõ vài chữ để lọc",
+      "Privacy Notice: mở hộp thoại rồi bấm Continue; sau đó nút Apply dịch xuống, bấm theo ref thay vì tọa độ",
+      "Ô trả lời có thể giới hạn 200 ký tự"
+    ],
+    "chung": [
+      "file_upload chỉ đọc được thư mục phiên có quyền: chép giấy tờ vào applications/<id>/ trước khi tải lên"
+    ]
+  }
+}
